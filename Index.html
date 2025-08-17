@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quotation Generator with PDF Export</title>
+    <!-- jsPDF Libraries for PDF Generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <!-- Google Fonts for a clean look -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #f8f9fa;
+            --container-bg: #ffffff;
+            --text-color: #343a40;
+            --header-color: #212529;
+            --subtitle-color: #6c757d;
+            --control-bg: #f8f9fa;
+            --border-color: #ced4da;
+            --table-header-bg: #e9ecef;
+            --table-border: #dee2e6;
+            --focus-shadow: rgba(0,123,255,.25);
+            --input-bg: #ffffff;
+        }
+
+        body.dark-mode {
+            --bg-color: #121212;
+            --container-bg: #1e1e1e;
+            --text-color: #e0e0e0;
+            --header-color: #ffffff;
+            --subtitle-color: #a0a0a0;
+            --control-bg: #2a2a2a;
+            --border-color: #444444;
+            --table-header-bg: #333333;
+            --table-border: #444444;
+            --focus-shadow: rgba(13,110,253,.25);
+            --input-bg: #333;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: var(--container-bg);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+            position: relative;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .header input {
+            border: none;
+            text-align: center;
+            width: 100%;
+            background-color: transparent;
+            color: var(--header-color);
+            padding: 5px;
+        }
+        .header input:focus {
+            outline: none;
+            background-color: var(--control-bg);
+            border-radius: 4px;
+        }
+        #main-title {
+            font-size: 2.5em;
+            color: var(--header-color);
+            margin-bottom: 8px;
+            font-weight: 700;
+        }
+        #subtitle {
+            font-size: 1.1rem;
+            color: var(--subtitle-color);
+            margin-top: 0;
+            font-weight: 400;
+        }
+        .controls, .quote-details, .watermark-section {
+            gap: 15px;
+            margin-bottom: 25px;
+            padding: 20px;
+            background-color: var(--control-bg);
+            border-radius: 8px;
+        }
+        .watermark-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            align-items: start;
+        }
+        .watermark-controls, .quote-details {
+             display: flex;
+             flex-wrap: wrap;
+             align-items: center;
+        }
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .detail-group {
+             display: flex;
+             flex-direction: column;
+             margin-right: 15px;
+             margin-bottom: 10px;
+        }
+        .controls label, .quote-details label, .watermark-controls label {
+            font-weight: 500;
+            margin-bottom: 5px;
+        }
+        .controls input, .quote-details input, .watermark-controls input, .watermark-controls select, .quote-details select {
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            background-color: var(--input-bg);
+            color: var(--text-color);
+            border-radius: 6px;
+            font-size: 16px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .watermark-controls input[type="file"] {
+            padding: 8px;
+        }
+        .watermark-controls input[type="number"] {
+            width: 80px;
+        }
+        .controls input:focus, .quote-details input:focus, .watermark-controls input:focus, .watermark-controls select:focus, .quote-details select:focus {
+            outline: none;
+            border-color: #80bdff;
+            box-shadow: 0 0 0 0.2rem var(--focus-shadow);
+        }
+        .controls .product-input { flex-grow: 1; }
+        .controls .number-input { width: 80px; }
+
+        .controls button, .btn-export {
+            padding: 12px 22px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+            transition: background-color 0.3s, transform 0.2s;
+        }
+        .controls button:hover, .btn-export:hover {
+            transform: translateY(-2px);
+        }
+        .btn-add { background-color: #28a745; color: white; }
+        .btn-add:hover { background-color: #218838; }
+        .btn-line { background-color: #6c757d; color: white; }
+        .btn-line:hover { background-color: #5a6268; }
+        .btn-export { background-color: #007bff; color: white; display: block; width: 100%; margin-top: 20px; }
+        .btn-export:hover { background-color: #0069d9; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        th, td {
+            border: 1px solid var(--table-border);
+            padding: 14px;
+            text-align: left;
+        }
+        th {
+            background-color: var(--table-header-bg);
+            font-weight: 500;
+        }
+        td.price-col, th.price-col { text-align: right; }
+        td input.quantity-col-input {
+            width: 60px;
+            text-align: center;
+            border: 1px solid var(--border-color);
+            background-color: var(--input-bg);
+            color: var(--text-color);
+            border-radius: 4px;
+            padding: 4px;
+        }
+        .totals-section {
+            display: flex;
+            justify-content: flex-end;
+            align-items: baseline;
+            gap: 40px;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 2px solid var(--table-header-bg);
+        }
+        .total-item { font-weight: 700; font-size: 1.1em; }
+        .grand-total { font-size: 1.5em; }
+        .total-item span { color: #28a745; font-weight: 700; }
+        hr.item-separator { border: none; border-top: 2px dashed var(--border-color); margin: 0; }
+        .remove-btn {
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 5px 10px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .remove-btn:hover { background: #c82333; }
+        #watermark-preview-thumb {
+            max-height: 50px;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+            display: none; /* Hidden by default */
+        }
+        .watermark-live-preview-container {
+            padding-left: 20px;
+            text-align: center;
+        }
+        #pdf-preview-page {
+            position: relative;
+            width: 100%;
+            padding-top: 141.4%; /* A4 Aspect Ratio: sqrt(2) */
+            border: 1px dashed var(--border-color);
+            background-color: var(--container-bg);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        #live-watermark-image, #live-watermark-text {
+            position: absolute;
+            transition: all 0.2s;
+            pointer-events: none;
+            transform: translate(-50%, -50%); /* Always center on the coordinate */
+        }
+        #live-watermark-image {
+            max-width: 100%;
+            max-height: 100%;
+            display: none; /* Hidden by default */
+        }
+        #live-watermark-text {
+            font-weight: bold;
+            color: var(--text-color);
+            display: none; /* Hidden by default */
+            white-space: nowrap;
+        }
+        #dark-mode-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: var(--subtitle-color);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <button id="dark-mode-toggle">🌙</button>
+    <div class="header">
+        <input type="text" id="main-title" value="Quotation Generator">
+        <input type="text" id="subtitle" value="Professional Quotations Made Easy">
+    </div>
+
+    <!-- ## Editable Quotation Details -->
+    <div class="quote-details">
+        <div class="detail-group">
+            <label for="quote-to">Quote To:</label>
+            <input type="text" id="quote-to" placeholder="Client Name/Company">
+        </div>
+        <div class="detail-group">
+            <label for="quote-num">Quote #:</label>
+            <input type="text" id="quote-num" placeholder="e.g., Q-00123">
+        </div>
+         <div class="detail-group">
+            <label for="quote-date">Date:</label>
+            <input type="date" id="quote-date">
+        </div>
+        <div class="detail-group">
+            <label for="currency-symbol">Currency:</label>
+            <input type="text" id="currency-symbol" value="$" style="width: 60px; text-align: center;">
+        </div>
+    </div>
+
+    <!-- ## Watermark Section -->
+    <div class="watermark-section">
+        <div class="watermark-controls">
+            <div class="detail-group">
+                <label for="watermark-text-input">Watermark Text:</label>
+                <input type="text" id="watermark-text-input" placeholder="e.g., DRAFT">
+            </div>
+            <div class="detail-group">
+                <label for="watermark-upload">Watermark Image:</label>
+                <input type="file" id="watermark-upload" accept="image/*">
+            </div>
+            <div class="detail-group">
+                <label for="watermark-opacity">Opacity:</label>
+                <input type="range" id="watermark-opacity" min="0.05" max="1" step="0.05" value="0.2">
+            </div>
+            <div class="detail-group">
+                <label for="watermark-size">Size (% of page):</label>
+                <input type="range" id="watermark-size" min="20" max="150" step="5" value="75">
+            </div>
+            <div class="detail-group">
+                <label for="watermark-position-x">Position X (%):</label>
+                <input type="number" id="watermark-position-x" min="0" max="100" step="1" value="50">
+            </div>
+            <div class="detail-group">
+                <label for="watermark-position-y">Position Y (%):</label>
+                <input type="number" id="watermark-position-y" min="0" max="100" step="1" value="50">
+            </div>
+            <div class="detail-group" style="margin-top: auto;">
+                 <img id="watermark-preview-thumb" src="#" alt="Watermark Thumbnail">
+            </div>
+        </div>
+        <div class="watermark-live-preview-container">
+            <label>Live Preview</label>
+            <div id="pdf-preview-page">
+                <img id="live-watermark-image" src="#" alt="Watermark Live Preview">
+                <div id="live-watermark-text"></div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ## Controls for adding items -->
+    <div class="controls">
+        <input type="text" id="product-name-input" class="product-input" placeholder="Product Name">
+        <input type="number" id="unit-price-input" class="number-input" placeholder="Price" step="0.01" min="0">
+        <input type="number" id="quantity-input" class="number-input" value="1" min="1">
+        <button class="btn-add" onclick="addItem()">Add Item</button>
+        <button class="btn-line" onclick="addHorizontalLine()">Add Line</button>
+    </div>
+
+    <!-- ## Quotation Table -->
+    <div id="quotation-content">
+        <table id="quotation-table">
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Quantity</th>
+                    <th class="price-col" id="unit-price-header">Unit Price ($)</th>
+                    <th class="price-col" id="total-price-header">Total Price ($)</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="quotation-body"></tbody>
+        </table>
+    </div>
+
+    <!-- ## Totals Display -->
+    <div class="totals-section">
+        <div class="total-item">
+            Total Quantity: <span id="total-quantity">0</span>
+        </div>
+        <div class="total-item grand-total">
+            Grand Total: <span id="grand-total">0.00 ($)</span>
+        </div>
+    </div>
+
+    <!-- ## Export Button -->
+    <button class="btn-export" onclick="generatePDF()">Generate & Download PDF</button>
+
+</div>
+
+<script>
+    // --- GLOBAL VARIABLES ---
+    const quotationBody = document.getElementById('quotation-body');
+    const grandTotalElement = document.getElementById('grand-total');
+    const totalQuantityElement = document.getElementById('total-quantity');
+    const currencySymbolInput = document.getElementById('currency-symbol');
+    const watermarkUpload = document.getElementById('watermark-upload');
+    const darkModeToggle = document.getElementById('dark-mode-toggle');
+    let watermark = { base64: null, width: 0, height: 0 };
+
+    // --- INITIALIZATION ---
+    window.onload = () => {
+        document.getElementById('quote-date').valueAsDate = new Date();
+        currencySymbolInput.addEventListener('keyup', updateCurrencyDisplay);
+        watermarkUpload.addEventListener('change', handleWatermarkUpload);
+        document.getElementById('watermark-text-input').addEventListener('input', updateWatermarkPreview);
+        document.getElementById('watermark-opacity').addEventListener('input', updateWatermarkPreview);
+        document.getElementById('watermark-size').addEventListener('input', updateWatermarkPreview);
+        document.getElementById('watermark-position-x').addEventListener('input', updateWatermarkPreview);
+        document.getElementById('watermark-position-y').addEventListener('input', updateWatermarkPreview);
+        darkModeToggle.addEventListener('click', toggleDarkMode);
+        updateCurrencyDisplay();
+    };
+    
+    /**
+     * Toggles dark mode for the entire page.
+     */
+    function toggleDarkMode() {
+        document.body.classList.toggle('dark-mode');
+        if (document.body.classList.contains('dark-mode')) {
+            darkModeToggle.textContent = '☀️';
+        } else {
+            darkModeToggle.textContent = '🌙';
+        }
+    }
+
+    /**
+     * Handles the watermark image upload, converting it to Base64 and showing previews.
+     */
+    function handleWatermarkUpload(event) {
+        const file = event.target.files[0];
+        const thumbPreview = document.getElementById('watermark-preview-thumb');
+        const livePreview = document.getElementById('live-watermark-image');
+
+        if (!file) {
+            watermark = { base64: null, width: 0, height: 0 };
+            thumbPreview.style.display = 'none';
+            livePreview.style.display = 'none';
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const img = new Image();
+            img.onload = function() {
+                watermark.base64 = e.target.result;
+                watermark.width = this.width;
+                watermark.height = this.height;
+                thumbPreview.src = e.target.result;
+                livePreview.src = e.target.result;
+                thumbPreview.style.display = 'block';
+                updateWatermarkPreview();
+            }
+            img.src = e.target.result;
+        }
+        reader.readAsDataURL(file);
+    }
+
+    /**
+     * Updates the live watermark preview based on slider and text input values.
+     */
+    function updateWatermarkPreview() {
+        const textInput = document.getElementById('watermark-text-input').value;
+        const opacity = document.getElementById('watermark-opacity').value;
+        const sizePercent = document.getElementById('watermark-size').value;
+        const positionX = document.getElementById('watermark-position-x').value;
+        const positionY = document.getElementById('watermark-position-y').value;
+
+        const liveWatermarkImage = document.getElementById('live-watermark-image');
+        const liveWatermarkText = document.getElementById('live-watermark-text');
+        
+        const textRotation = ' rotate(-45deg)';
+
+        // Apply styles to image
+        if (watermark.base64) {
+            liveWatermarkImage.style.display = 'block';
+            liveWatermarkImage.style.opacity = opacity;
+            liveWatermarkImage.style.width = `${sizePercent}%`;
+            liveWatermarkImage.style.top = `${positionY}%`;
+            liveWatermarkImage.style.left = `${positionX}%`;
+        } else {
+            liveWatermarkImage.style.display = 'none';
+        }
+        
+        // Apply styles to text
+        if (textInput) {
+            liveWatermarkText.style.display = 'block';
+            liveWatermarkText.textContent = textInput;
+            liveWatermarkText.style.opacity = opacity;
+            liveWatermarkText.style.fontSize = `${sizePercent * 0.7}px`;
+            liveWatermarkText.style.top = `${positionY}%`;
+            liveWatermarkText.style.left = `${positionX}%`;
+            liveWatermarkText.style.transform = `translate(-50%, -50%) ${textRotation}`;
+        } else {
+            liveWatermarkText.style.display = 'none';
+        }
+    }
+
+    function updateCurrencyDisplay() {
+        const symbol = currencySymbolInput.value;
+        document.getElementById('unit-price-header').textContent = `Unit Price (${symbol})`;
+        document.getElementById('total-price-header').textContent = `Total Price (${symbol})`;
+        updateTotals();
+    }
+
+    function addItem() {
+        const productNameInput = document.getElementById('product-name-input');
+        const unitPriceInput = document.getElementById('unit-price-input');
+        const quantityInput = document.getElementById('quantity-input');
+        const productName = productNameInput.value.trim();
+        const unitPrice = parseFloat(unitPriceInput.value);
+        const quantity = parseInt(quantityInput.value);
+
+        if (!productName || isNaN(unitPrice) || unitPrice < 0 || !quantity || quantity < 1) {
+            const messageBox = document.createElement('div');
+            messageBox.textContent = "Please enter a valid product name, price, and quantity.";
+            messageBox.style.cssText = `position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background-color: #f8d7da; color: #721c24; padding: 15px; border-radius: 5px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); z-index: 1000;`;
+            document.body.appendChild(messageBox);
+            setTimeout(() => messageBox.remove(), 3000);
+            return;
+        }
+
+        const totalPrice = unitPrice * quantity;
+        const newRow = document.createElement('tr');
+        newRow.classList.add('item-row');
+        newRow.innerHTML = `
+            <td>${productName}</td>
+            <td><input type="number" class="quantity-col-input" value="${quantity}" min="1" onchange="updateRowTotal(this)"></td>
+            <td class="price-col unit-price-col">${unitPrice.toFixed(2)}</td>
+            <td class="price-col item-total">${totalPrice.toFixed(2)}</td>
+            <td><button class="remove-btn" onclick="removeItem(this)">Remove</button></td>
+        `;
+        quotationBody.appendChild(newRow);
+        updateTotals();
+        productNameInput.value = '';
+        unitPriceInput.value = '';
+        quantityInput.value = '1';
+        productNameInput.focus();
+    }
+
+    function updateRowTotal(inputEl) {
+        const row = inputEl.closest('tr');
+        const newQuantity = parseInt(inputEl.value);
+        const unitPrice = parseFloat(row.querySelector('.unit-price-col').textContent);
+        if (newQuantity < 1 || isNaN(newQuantity)) {
+            inputEl.value = 1;
+            updateRowTotal(inputEl);
+            return;
+        }
+        const newTotal = newQuantity * unitPrice;
+        row.querySelector('.item-total').textContent = newTotal.toFixed(2);
+        updateTotals();
+    }
+    
+    function removeItem(button) {
+        button.closest('tr').remove();
+        updateTotals();
+    }
+
+    function addHorizontalLine() {
+        const lineRow = document.createElement('tr');
+        lineRow.classList.add('line-row');
+        lineRow.innerHTML = `<td colspan="5"><hr class="item-separator"></td>`;
+        quotationBody.appendChild(lineRow);
+    }
+
+    function updateTotals() {
+        let grandTotal = 0;
+        let totalQty = 0;
+        const symbol = currencySymbolInput.value;
+
+        document.querySelectorAll('.item-row').forEach(row => {
+            const itemTotal = row.querySelector('.item-total');
+            const quantityInput = row.querySelector('.quantity-col-input');
+            if (itemTotal && quantityInput) {
+                grandTotal += parseFloat(itemTotal.textContent);
+                totalQty += parseInt(quantityInput.value);
+            }
+        });
+
+        grandTotalElement.textContent = `${grandTotal.toFixed(2)} (${symbol})`;
+        totalQuantityElement.textContent = totalQty;
+    }
+
+    function generatePDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+
+        const quoteTo = document.getElementById('quote-to').value || 'N/A';
+        const quoteNum = document.getElementById('quote-num').value || 'N/A';
+        const quoteDate = document.getElementById('quote-date').value;
+        const totalQty = totalQuantityElement.textContent;
+        const mainTitle = document.getElementById('main-title').value;
+        const subTitle = document.getElementById('subtitle').value;
+        const symbol = currencySymbolInput.value;
+        
+        let grandTotal = 0;
+        document.querySelectorAll('.item-total').forEach(item => {
+            grandTotal += parseFloat(item.textContent);
+        });
+        const formattedGrandTotal = `${grandTotal.toFixed(2)} (${symbol})`;
+
+
+        const addWatermark = (docInstance) => {
+            const opacity = parseFloat(document.getElementById('watermark-opacity').value);
+            const sizePercent = parseInt(document.getElementById('watermark-size').value);
+            const textInput = document.getElementById('watermark-text-input').value;
+            const positionX = parseFloat(document.getElementById('watermark-position-x').value);
+            const positionY = parseFloat(document.getElementById('watermark-position-y').value);
+            const pageWidth = docInstance.internal.pageSize.getWidth();
+            const pageHeight = docInstance.internal.pageSize.getHeight();
+
+            docInstance.setGState(new docInstance.GState({opacity: opacity}));
+
+            const aspectRatio = watermark.base64 ? watermark.height / watermark.width : 1;
+            const imgWidth = pageWidth * (sizePercent / 100);
+            const imgHeight = imgWidth * aspectRatio;
+            const x = pageWidth * (positionX / 100);
+            const y = pageHeight * (positionY / 100);
+
+            if (watermark.base64) {
+                const imgX = x - (imgWidth / 2);
+                const imgY = y - (imgHeight / 2);
+                docInstance.addImage(watermark.base64, 'PNG', imgX, imgY, imgWidth, imgHeight);
+            }
+            
+            if (textInput) {
+                const fontSize = sizePercent * 0.7;
+                docInstance.setFontSize(fontSize);
+                docInstance.setTextColor(150, 150, 150);
+                const textOptions = { align: 'center', baseline: 'middle', angle: -45 };
+                docInstance.text(textInput, x, y, textOptions);
+                docInstance.setTextColor(0, 0, 0);
+            }
+
+            docInstance.setGState(new docInstance.GState({opacity: 1}));
+        };
+        
+        const tableHead = [['Product', 'Quantity', `Unit Price (${symbol})`, `Total Price (${symbol})`]];
+        const tableBody = [];
+        document.querySelectorAll('#quotation-body tr').forEach(row => {
+            if (row.classList.contains('item-row')) {
+                tableBody.push([
+                    row.cells[0].textContent,
+                    row.querySelector('.quantity-col-input').value,
+                    row.cells[2].textContent,
+                    row.cells[3].textContent
+                ]);
+            }
+        });
+
+        doc.setFontSize(22);
+        doc.setFont("helvetica", "bold");
+        doc.text(mainTitle, doc.internal.pageSize.getWidth() / 2, 22, { align: 'center' });
+        doc.setFontSize(12);
+        doc.setFont("helvetica", "normal");
+        doc.text(subTitle, doc.internal.pageSize.getWidth() / 2, 29, { align: 'center' });
+        doc.text(`Quote To: ${quoteTo}`, 14, 45);
+        doc.text(`Quote #: ${quoteNum}`, 14, 51);
+        doc.text(`Date: ${quoteDate}`, 14, 57);
+
+        doc.autoTable({
+            head: tableHead,
+            body: tableBody,
+            startY: 65,
+            headStyles: { fillColor: [33, 37, 41] },
+            columnStyles: { 2: { halign: 'right' }, 3: { halign: 'right' } },
+            didDrawPage: function (data) {
+                addWatermark(doc);
+            }
+        });
+
+        let finalY = doc.autoTable.previous.finalY;
+        const pageHeight = doc.internal.pageSize.height;
+        
+        if (finalY + 30 > pageHeight) {
+            doc.addPage();
+            addWatermark(doc);
+            finalY = 20;
+        }
+
+        const totalsY = finalY + 15;
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageMargin = doc.autoTable.previous.settings.margin.right;
+
+        doc.setFontSize(12);
+        doc.setFont("helvetica", "normal");
+        doc.text(`Total Quantity: ${totalQty}`, pageWidth - pageMargin, totalsY, { align: 'right' });
+        
+        doc.setFontSize(14);
+        doc.setFont("helvetica", "bold");
+        doc.text(`Grand Total: ${formattedGrandTotal}`, pageWidth - pageMargin, totalsY + 8, { align: 'right' });
+        
+        const fileName = `Quotation-${quoteNum.replace(/[^a-z0-9]/gi, '_') || 'generated'}.pdf`;
+        doc.save(fileName);
+    }
+</script>
+
+</body>
+</html>
